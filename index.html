@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr" data-theme="dark">
 <head>
+<style id="nb">html{background:#150A26}</style>
 <link rel="apple-touch-icon" href="/apple-touch-icon.PNG">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Lunéa">
 <title>Lunéa – ton calendrier des règles</title>
 <meta name="theme-color" content="#150A26">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:dark;--bg:#150A26;--surface:#22123E;--ink:#F3ECFF;--muted:#B5A6D4;--line:#3A2860;--m:#FF5B75;--o:#FFC247;--l:#B68AF5;
 --hd:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;--bd:'Instrument Sans','Helvetica Neue',Arial,sans-serif;
@@ -1270,6 +1271,7 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   }
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
