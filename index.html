@@ -429,7 +429,7 @@ header::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:no
     <p class="note">Ces valeurs servent tant que tu n’as pas renseigné deux cycles. Ensuite, la moyenne de tes propres cycles prend le relais.</p>
     <div id="pwbox" hidden style="margin:8px 0 12px"><label style="display:block;font-weight:600;margin-bottom:6px;font-size:.9rem">Mot de passe du compte</label><input type="password" id="pw1" name="password" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" style="margin-bottom:8px"><button class="ghost" id="pwb">Définir mon mot de passe</button> <button class="ghost" id="delb">Supprimer mon compte</button><p class="note" id="pwm"></p></div>
     <button class="ghost" id="rmd">Rappel avant mes règles</button> <button class='ghost' id='rmx'>Message du soir</button> <button class="ghost" id="redo">Refaire le questionnaire</button> <button class="ghost" id="rtu">Revoir le tutoriel</button> <button class="ghost" data-legal="1">Confidentialité et mentions légales</button> <button class="ghost" id="pinb">Code secret</button> <button class="ghost" id="outb">Se déconnecter</button> <button class="ghost" id="clear">Effacer mes données</button>
-    <p class="note" style="margin-top:10px">Tes données restent sur cet appareil. Les prévisions sont des estimations et ne remplacent ni un avis médical ni une contraception.</p>
+    <p class="note" style="margin-top:10px">Sans compte, tes données restent sur cet appareil. Avec un compte, elles sont aussi enregistrées en ligne. Les prévisions sont des estimations et ne remplacent ni un avis médical ni une contraception.</p>
   </details>
 </section>
 
@@ -665,7 +665,7 @@ $('per').addEventListener('change',function(){S.p=clamp(parseInt(this.value,10)|
 var armed=false;
 $('clear').addEventListener('click',function(){
   if(!armed){armed=true;this.textContent='Touche encore pour confirmer';return}
-  S.logged=[];save();render();armed=false;this.textContent='Effacer mes données';
+  S.logged=[];S.log={};save();render();armed=false;this.textContent='Effacer mes données';
 });
 function tab(w){
   $('home').hidden=w!==0;$('cal').hidden=w!==1;$('learn').hidden=w!==2;$('day').hidden=w!==3;$('stats').hidden=w!==4;$('ai').hidden=w!==5;
@@ -1004,7 +1004,7 @@ var D=1,A=0,steps=[
  {k:'c',q:'Quelle est la durée habituelle de ton cycle ?',sub:'Du premier jour de tes règles au premier jour des suivantes.',o:[24,26,28,30,32,35],u:' jours'},
  {k:'v',q:'Tes règles arrivent…',sub:'Cela me permet d’afficher une marge réaliste.',o:[['ok','Pile à l’heure'],['early','Souvent en avance'],['late','Souvent en retard'],['var','Ça varie beaucoup']]},
  {k:'g',q:'Quel est ton objectif ?',sub:'Les messages et les couleurs s’adaptent à ton choix.',o:[['track','Suivre mon cycle'],['avoid','Éviter une grossesse'],['conceive','Tomber enceinte']]},
- {k:'pq',q:'Protéger tes données avec un code ?',sub:'Un code à 4 chiffres demandé à chaque ouverture. Tes données restent sur cet appareil.',o:[['yes','Créer un code'],['no','Plus tard']]},
+ {k:'pq',q:'Protéger tes données avec un code ?',sub:'Un code à 4 chiffres demandé à chaque ouverture. Sans compte, tes données restent sur cet appareil. Avec un compte, elles sont aussi enregistrées en ligne.',o:[['yes','Créer un code'],['no','Plus tard']]},
  {t:'date',q:'Quand ont commencé tes dernières règles ?'}
 ];
 function step(){
@@ -1200,6 +1200,40 @@ function ntfReady(){return S.done&&['spl','lock','onb','land','auth','tuto','leg
 function ntfBoot(){var tries=0,iv=setInterval(function(){if(++tries>150){clearInterval(iv);return}if(!ntfReady())return;clearInterval(iv);replayHero();setTimeout(ntfRun,1500)},600)}
 var awayAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){awayAt=Date.now();return}if(awayAt&&Date.now()-awayAt>30*60*1000&&ntfReady()){awayAt=0;$('ntf').innerHTML='';ntfRun()}});
 ntfBoot();
+/* ===== Lunéa : lune avec visage (à coller juste sous la ligne ntfBoot(); ) ===== */
+function dialSVG(m,day,late){ /* remplace l'ancien cercle */
+  var c=m.c,p=late?.5:Math.min(day/c,1),r=92,x=Math.max(.5,r*Math.abs(Math.cos(2*Math.PI*p))),w=p<.5;
+  var lit='M160 68A'+r+' '+r+' 0 0 '+(w?1:0)+' 160 252A'+x.toFixed(1)+' '+r+' 0 0 '+(w?(p<.25?0:1):(p<.75?0:1))+' 160 68';
+  var o='';
+  for(var i=1;i<=c;i++){
+    var a=(i-1)/c*2*Math.PI-Math.PI/2,fz=!S.simple&&i>=c-18&&i<=c-12,now=i===Math.min(day,c);
+    o+='<circle cx="'+(160+125*Math.cos(a)).toFixed(1)+'" cy="'+(160+125*Math.sin(a)).toFixed(1)+'" r="'+(now?9:3.5)+'" style="fill:'+(i<=m.p?'var(--m)':fz?'var(--o)':'#8D7BC0')+'"'+(now?' stroke="#fff" stroke-width="3"':'')+'/>';
+  }
+  var k=late?3:day<=m.p?0:day<c-18?1:(!S.simple&&day<=c-12)?2:3;
+  var eyes=k===0?'<path d="M121 158q11 9 22 0M177 158q11 9 22 0"/>':k===2?'<path d="M121 162q11-14 22 0M177 162q11-14 22 0"/>':'<path d="M132 154v8M188 154v8" stroke-width="11"/>';
+  var mouth=late?'M148 196h24':['M148 195q12 7 24 0','M144 190q16 16 32 0','M140 188q20 26 40 0','M147 194q13 10 26 0'][k];
+  var msg=late?'Prends soin de toi.':['Doucement, je veille sur toi.','Ça repart, on y va ?','Tu rayonnes aujourd’hui.','Écoute-toi ce soir.'][k];
+  return '<svg class="mn" viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="92" fill="#2A1B52"/><path d="'+lit+'" fill="#F4ECD8"/>'+
+   '<g fill="none" stroke="#8B62A8" stroke-width="6" stroke-linecap="round">'+eyes+'<path d="'+mouth+'"/></g>'+
+   '<g fill="#FF8FA6" opacity=".6"><ellipse cx="115" cy="182" rx="12" ry="7"/><ellipse cx="205" cy="182" rx="12" ry="7"/></g>'+o+'</svg><p class="mm">'+msg+'</p>';
+}
+(function(){
+  var st=document.createElement('style');
+  st.textContent=
+  '.aur{display:none}'+
+  'body{background:radial-gradient(1.5px 1.5px at 20px 30px,#fff8,transparent),radial-gradient(1px 1px at 90px 80px,#fff6,transparent),linear-gradient(#0A0520,#1D0F45 500px,#150A26 900px);background-size:130px 140px,110px 120px,100% 100%}'+
+  '#hero{background:none;border:0;box-shadow:none;padding:0}'+
+  '.dial{width:min(100%,330px)}.dial::before{display:none}.dial.in svg{animation:none}'+
+  '.dial .mn{filter:drop-shadow(0 0 24px #F4ECD844)}'+
+  '.mm{text-align:center;margin:12px auto;padding:9px 16px;max-width:300px;border-radius:18px;background:#ffffff14}'+
+  '.dial .dc{position:static;padding:0}.dial .dp svg{width:16px;height:16px}'+
+  '#today.cta{background:var(--m);color:#1B0A2E;border-radius:99px;margin:14px 0 8px}'+
+  '#gocal.cta{background:none;color:var(--ink);border:2px solid var(--line);border-radius:99px;box-shadow:none}'+
+  '.qa{display:none}';
+  document.head.appendChild(st);
+  $('hero').after($('today'),$('gocal'));
+})();
+
 
 })();
 </script>
