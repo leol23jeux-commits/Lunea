@@ -1230,9 +1230,31 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   '#today.cta{background:var(--m);color:#1B0A2E;border-radius:99px;margin:14px 0 8px}'+
   '#gocal.cta{background:none;color:var(--ink);border:2px solid var(--line);border-radius:99px;box-shadow:none}'+
   '.qa{display:none}';
+  st.textContent+=
+  'body{background:linear-gradient(#0A0520,#1D0F45 55vh,#4A2466 78vh,#8A3B6B 100vh,#150A26 130vh) no-repeat #150A26}'+
+  'header{background:none}header::before,body::before{display:none}.top{justify-content:center}'+
+  '#hi,#wkc,#tip,#nxt{display:none!important}'+
+  '.dial{display:flex;flex-direction:column;align-items:center;text-align:center}'+
+  '.dial .dc{order:2;display:block}.dc .dl,.dc .dn{display:inline;font:800 2.6rem var(--hd);text-transform:none;letter-spacing:0;color:var(--ink);margin:0 5px}'+
+  '.dc .dp{color:#CDB4FF;font-size:1.05rem}.mm{order:3}'+
+  '#hero .hg{display:block;text-align:center;margin-top:12px}.hg>div{background:none;padding:0}.hg>div+div,.hg .s{display:none}'+
+  '.hg .k,.hg .v{display:inline;font:400 1rem var(--bd);text-transform:none;letter-spacing:0;margin-right:5px;color:var(--ink)}';
   document.head.appendChild(st);
+  var sp=$('spl');
+  if(sp&&sp.isConnected){ /* nouvelle ouverture */
+    var stars='';for(var i=0;i<40;i++)stars+='<span class="st" style="left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;width:2px;height:2px;animation-delay:-'+Math.random()*3+'s"></span>';
+    sp.innerHTML=stars+'<svg class="nv" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="70" fill="#F4ECD8"/>'+
+    '<g fill="none" stroke="#8B62A8" stroke-width="5" stroke-linecap="round"><path class="n1" d="M70 96q9 8 18 0M112 96q9 8 18 0"/><path class="n2" d="M70 100q9-12 18 0M112 100q9-12 18 0M84 122q16 18 32 0"/></g>'+
+    '<g class="n2" fill="#FF8FA6" opacity=".6"><ellipse cx="64" cy="118" rx="10" ry="6"/><ellipse cx="136" cy="118" rx="10" ry="6"/></g></svg><div class="nw">Lunéa</div>';
+    st.textContent+='#spl .nv{width:min(58vw,240px);filter:drop-shadow(0 0 30px #F4ECD877);animation:nvup 1.3s cubic-bezier(.2,.8,.2,1) both}'+
+    '#spl .nw{font:800 2.6rem var(--hd);color:#F4ECD8;animation:nvup .8s 1.4s both}'+
+    '#spl .n1{animation:nvoff .1s 1.3s forwards}#spl .n2{opacity:0;animation:nvon .3s 1.35s forwards}'+
+    '@keyframes nvup{from{opacity:0;transform:translateY(120px)}}@keyframes nvoff{to{opacity:0}}@keyframes nvon{to{opacity:1}}';
+    setTimeout(function(){sp.classList.add('out');setTimeout(function(){sp.remove()},950)},2800);
+  }
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 })();
