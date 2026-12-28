@@ -60,12 +60,14 @@ export default async function handler(req, res) {
   if (!E.SUPABASE_URL || !E.SUPABASE_SERVICE_KEY || !E.VAPID_PUBLIC || !E.VAPID_PRIVATE || !E.VAPID_SUBJECT)
     return res.status(500).json({ error: 'Variables d’environnement manquantes' });
 
+  if (req.query.prot) return protections(res, E);
+
   const paris = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const now = new Date(), today = paris(now), tomorrow = paris(new Date(now.getTime() + 864e5));
   const H = { apikey: E.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + E.SUPABASE_SERVICE_KEY, 'Content-Type': 'application/json' };
 
   const r = await fetch(E.SUPABASE_URL + '/rest/v1/push_subs?or=(next_date.eq.' + tomorrow + ',daily.eq.true)&select=user_id,sub,last_sent,next_date,daily', { headers: H });
-  if (!r.ok) return res.status(500).json({ error: 'Lecture Supabase impossible', status: r.status });
+  if (!r.ok) { const t = await r.text(); console.error('Supabase', r.status, t); return res.status(500).json({ status: r.status }); }
   const rows = await r.json();
 
   const m = MSG[Math.floor(now.getTime() / 864e5) % MSG.length];
@@ -97,4 +99,33 @@ export default async function handler(req, res) {
     } catch (e) { failed++; }
   }
   res.status(200).json({ date: tomorrow, sent, removed, failed });
+}
+
+async function protections(res, E) {
+  const H = { apikey: E.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + E.SUPABASE_SERVICE_KEY };
+  const base = E.SUPABASE_URL + '/rest/v1/';
+  const r = await fetch(base + 'prot_rappels?due=lte.' + new Date().toISOString() + '&select=user_id', { headers: H });
+  if (!r.ok) return res.status(500).json({ error: 'Lecture impossible', status: r.status });
+  let sent = 0, failed = 0;
+  for (const row of await r.json()) {
+    const q = 'user_id=eq.' + row.user_id;
+    try {
+      const s = await (await fetch(base + 'push_subs?' + q + '&select=sub', { headers: H })).json();
+      if (!s.length) continue;
+      const sub = s[0].sub;
+      const p = await fetch(sub.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+          TTL: '3600', Urgency: 'high', Authorization: vapidAuth(sub.endpoint)
+        },
+        body: encrypt(sub, JSON.stringify({ title: 'Lunéa 🌙', body: 'Petit rappel : c’est l’heure 💗', url: '/', tag: 'lunea-protection' }))
+      });
+      if (p.ok || p.status === 404 || p.status === 410) {
+        await fetch(base + 'prot_rappels?' + q, { method: 'DELETE', headers: H });
+        if (p.ok) sent++;
+      } else failed++;
+    } catch (e) { failed++; }
+  }
+  res.status(200).json({ sent, failed });
 }
