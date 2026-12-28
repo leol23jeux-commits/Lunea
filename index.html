@@ -1314,28 +1314,50 @@ function loadRemote(uid){
   /* bouton « Mes règles sont terminées » */
   /* une seule notification à l'ouverture */
   var NB=ntfBuild;ntfBuild=function(){return NB().slice(0,1)};
-  /* rappel pour changer de protection */
-  var box=document.createElement('div');box.className='card';box.hidden=true;box.style.textAlign='center';
-  var PR={s:['Serviette',4],t:['Tampon',4],c:['Coupe',6]},CLE='lunea-prot';
-  function lire(){try{return JSON.parse(localStorage.getItem(CLE))}catch(e){return null}}
-  function ecrire(v){try{v?localStorage.setItem(CLE,JSON.stringify(v)):localStorage.removeItem(CLE)}catch(e){}}
-  var vu=false,actif=false;
-  function serveur(v){ /* programme le rappel en ligne */
-    if(!sb)return;sb.auth.getUser().then(function(x){var u=x.data&&x.data.user;if(!u)return;
-      var q=v?sb.from('prot_rappels').upsert({user_id:u.id,due:new Date(v.fin).toISOString()}):sb.from('prot_rappels').delete().eq('user_id',u.id);
+  /* rappel pour changer de protection : automatique pendant les règles */
+  var box=document.createElement('div');box.className='card';box.style.cssText='text-align:center;position:relative';box.hidden=true;
+  var actif=false,finPer=null,ouvert=false;
+  function lit(c){try{return JSON.parse(localStorage.getItem(c))}catch(e){return null}}
+  function ecrit(c,v){try{v?localStorage.setItem(c,JSON.stringify(v)):localStorage.removeItem(c)}catch(e){}}
+  function reg(){return Object.assign({auto:true,h:4,nuit:true},lit('lunea-prot-reg')||{})}
+  function prochain(o){var d=new Date(Date.now()+o.h*36e5);
+    if(o.nuit&&(d.getHours()>=23||d.getHours()<7)){if(d.getHours()>=23)d.setDate(d.getDate()+1);d.setHours(7,0,0,0)}
+    return d.getTime()}
+  function serveur(v){
+    if(!sb)return;sb.auth.getUser().then(function(x){var u=x.data&&x.data.user;if(!u)return;var o=reg();
+      var q=v?sb.from('prot_rappels').upsert({user_id:u.id,due:new Date(v.fin).toISOString(),heures:v.auto?o.h:null,fin:v.auto&&finPer?finPer.toISOString():null,nuit:o.nuit}):sb.from('prot_rappels').delete().eq('user_id',u.id);
       q.then(function(r){if(r.error)console.error(r.error)})});
   }
+  function lancer(auto){var v={fin:prochain(reg()),auto:auto};ecrit('lunea-prot',v);serveur(v)}
+  function arreter(){ecrit('lunea-prot',null);serveur(null)}
   function prot(){
-    var r=lire(),h='<b>Rappel de protection</b>';
+    var o=reg(),r=lit('lunea-prot');
+    if(r&&r.auto&&(!actif||!o.auto)){arreter();r=null}
+    if(!r&&actif&&o.auto){lancer(true);r=lit('lunea-prot')}
+    if(r&&r.fin<=Date.now()&&!document.hidden&&ntfReady()){
+      ntfShow({t:'Pense à te changer',b:'C’est l’heure de changer ta protection.',a:[{l:'OK',p:1}]});
+      if(r.auto){r.fin=prochain(o);ecrit('lunea-prot',r)}else{arreter();r=null}}
     box.hidden=!actif&&!r;
-    if(!r){h+='<div class="chips" style="justify-content:center;margin:10px 0 0">';for(var k in PR)h+='<button class="chip" data-pr="'+k+'">'+PR[k][0]+' ('+PR[k][1]+' h)</button>';h+='</div>'}
-    else{var reste=Math.ceil((r.fin-Date.now())/60000);
-      h+='<p style="margin:8px 0">'+(reste>0?PR[r.t][0]+' : à changer dans '+Math.floor(reste/60)+' h '+p2(reste%60):'Il est temps de changer.')+'</p><button class="ghost" data-pr="stop">C’est changé / arrêter</button>';
-      if(reste<=0&&!vu&&!document.hidden&&ntfReady()){vu=true;ntfShow({t:'Pense à te changer',b:'Ta protection est en place depuis '+PR[r.t][1]+' heures.',a:[{l:'OK',p:1}]})}}
-    h+='<p class="note" style="margin:8px 0 0">Pour être prévenue même Lunéa fermée : connecte-toi et active « Rappel avant mes règles » dans les Réglages. Tampon ou coupe : jamais plus de 8 h ; en cas de fièvre soudaine, retire-le et appelle un médecin.</p>';
+    var h='<button class="ghost" data-pr="reg" aria-label="Réglages du rappel" style="position:absolute;top:10px;right:10px;display:inline-block;width:auto;margin:0;padding:4px 10px">⚙︎</button><b>Rappel de protection</b>';
+    if(r){var m=Math.max(0,Math.ceil((r.fin-Date.now())/60000));
+      h+='<p style="margin:10px 0">Prochain rappel dans '+Math.floor(m/60)+' h '+p2(m%60)+'</p><button class="ghost" data-pr="ok">C’est changé</button>'+(r.auto?'':' <button class="ghost" data-pr="stop">Arrêter</button>')}
+    else h+='<p style="margin:10px 0">'+(o.auto?'Aucun rappel en cours':'Rappels automatiques désactivés')+'</p><button class="ghost" data-pr="go">Me le rappeler dans '+o.h+' h</button>';
+    if(ouvert){
+      h+='<p style="margin:14px 0 6px">Toutes les…</p><div class="chips" style="justify-content:center;margin:0">';
+      [2,3,4,5,6,8].forEach(function(n){h+='<button class="chip" data-h="'+n+'" aria-pressed="'+(o.h===n)+'">'+n+' h</button>'});
+      h+='</div><div class="chips" style="justify-content:center;margin:10px 0 0"><button class="chip" data-pr="auto" aria-pressed="'+o.auto+'">Automatique : '+(o.auto?'oui':'non')+'</button><button class="chip" data-pr="nuit" aria-pressed="'+o.nuit+'">Silence la nuit : '+(o.nuit?'oui':'non')+'</button></div>'+
+      '<p class="note" style="margin:10px 0 0">App fermée : connecte-toi et active « Rappel avant mes règles ». Tampon ou coupe : jamais plus de 8 h, change-le avant de dormir et au réveil. Fièvre soudaine : retire-le et appelle un médecin.</p>'}
     if(box.innerHTML!==h)box.innerHTML=h;
   }
-  box.addEventListener('click',function(e){var b=e.target.closest('[data-pr]');if(!b)return;var k=b.dataset.pr;vu=false;var v=k==='stop'?null:{t:k,fin:Date.now()+PR[k][1]*36e5};ecrire(v);serveur(v);prot()});
+  box.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;var o=reg(),k=b.dataset.pr,r=lit('lunea-prot');
+    if(k==='reg')ouvert=!ouvert;
+    else if(k==='ok')lancer(!!(r&&r.auto));
+    else if(k==='go')lancer(false);
+    else if(k==='stop')arreter();
+    else{if(b.dataset.h)o.h=+b.dataset.h;else if(k==='auto')o.auto=!o.auto;else if(k==='nuit')o.nuit=!o.nuit;else return;
+      ecrit('lunea-prot-reg',o);if(r)lancer(r.auto&&o.auto)}
+    prot()});
   setInterval(prot,20000);
   /* réessayer quand le réseau revient */
   window.addEventListener('online',function(){try{if(UID&&localStorage.getItem('lunea-dirty')===UID)push()}catch(e){}});
@@ -1363,7 +1385,7 @@ function loadRemote(uid){
     if(!b){b=document.createElement('button');b.id='fin';b.className='cta';$('today').after(b)}
     var day=m.last?diff(today,m.last)+1:0,fini=!!(m.last&&S.end===key(m.last));
     var enCours=day>=1&&day<=10&&!fini;
-    if(!box.isConnected)b.after(box);actif=enCours;prot();
+    if(!box.isConnected)b.after(box);actif=!!m.last&&day>=1&&day<=m.p&&!fini;finPer=m.last?add(m.last,m.p):null;prot();
     b.textContent='Mes règles sont terminées';b.hidden=!enCours;$('today').hidden=enCours;
     if(fini&&day<=m.p){var t=document.querySelector('#hero .dp span:last-child');if(t)t.textContent='Règles terminées';var w=document.querySelector('#hero .mm');if(w)w.textContent='C’est fini, bravo à toi.'}
     b.onclick=function(){
@@ -1377,6 +1399,7 @@ function loadRemote(uid){
   setTimeout(render,0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
