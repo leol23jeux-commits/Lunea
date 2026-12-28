@@ -1218,6 +1218,48 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
    '<g fill="none" stroke="#8B62A8" stroke-width="6" stroke-linecap="round">'+eyes+'<path d="'+mouth+'"/></g>'+
    '<g fill="#FF8FA6" opacity=".6"><ellipse cx="115" cy="182" rx="12" ry="7"/><ellipse cx="205" cy="182" rx="12" ry="7"/></g>'+o+'</svg><p class="mm">'+msg+'</p>';
 }
+/* ---- prévisions : les cycles aberrants sont ignorés ---- */
+function model(){
+  var days=S.logged.slice().sort().map(parse),runs=[];
+  days.forEach(function(d){var r=runs[runs.length-1];if(r&&diff(d,r[r.length-1])===1)r.push(d);else runs.push([d])});
+  var starts=runs.map(function(r){return r[0]}),c=S.c,p=S.p,L=[],i;
+  for(i=1;i<starts.length;i++){var n=diff(starts[i],starts[i-1]);if(n>=18&&n<=45)L.push(n)}
+  if(L.length>=3){var tri=L.slice().sort(function(a,b){return a-b}),med=tri[Math.floor(tri.length/2)];L=L.filter(function(x){return Math.abs(x-med)<=9})}
+  L=L.slice(-6);
+  function moy(a){return a.reduce(function(x,y){return x+y},0)/a.length}
+  if(L.length)c=clamp(Math.round(moy(L)),21,45);
+  if(runs.length>=2){var ls=runs.slice(0,-1).slice(-6).map(function(r){return r.length});p=clamp(Math.round(moy(ls)),2,10)}
+  var P={},last=starts.length?starts[starts.length-1]:null;
+  var sh=L.length<2?(S.v==='early'?-2:S.v==='late'?2:0):0,mg=L.length<2?(S.v==='var'?4:S.v==='ok'?0:2):0;
+  if(L.length>=2){var m0=moy(L);mg=Math.min(7,Math.round(Math.sqrt(moy(L.map(function(x){return (x-m0)*(x-m0)})))))}
+  var dly=0;if(last){var lt=diff(today,add(last,c+sh));if(lt>0&&lt<=60)dly=lt}
+  if(last)for(var k=1;k<=14;k++){var b=add(last,k*c+sh),ns=add(b,dly),ov=add(add(b,k>1?dly:0),-14);
+    if(!S.simple){for(var f=-5;f<=1;f++)P[key(add(ov,f))]='fz';P[key(ov)]='ov'}
+    for(var j=0;j<p;j++)P[key(add(ns,j))]='pp'}
+  return {dly:dly,c:c,p:p,last:last,P:P,sh:sh,mg:mg,starts:starts,runs:runs}
+}
+/* ---- sauvegarde : une saisie non envoyée n'est plus écrasée ---- */
+var UID,NSAUVE,AVERTI;
+function marque(v){try{v?localStorage.setItem('lunea-dirty',v):localStorage.removeItem('lunea-dirty')}catch(e){}}
+function push(){
+  if(!sb)return;if(UID)marque(UID);var no=NSAUVE=(NSAUVE||0)+1;clearTimeout(pt);
+  pt=setTimeout(function(){
+    function rate(){if(!AVERTI){AVERTI=true;toast('Pas encore sauvegardé en ligne : ce sera réessayé')}}
+    sb.auth.getSession().then(function(r){var u=r.data&&r.data.session&&r.data.session.user;if(!u)return;
+      return sb.from('lunea_data').upsert({user_id:u.id,data:S,updated_at:new Date().toISOString()}).then(function(x){
+        if(x.error){console.error(x.error);rate()}else if(no===NSAUVE){marque(null);AVERTI=false}})}).catch(rate)},800);
+}
+function loadRemote(uid){
+  UID=uid;var garder=false;
+  try{garder=localStorage.getItem('lunea-dirty')===uid&&!!localStorage.getItem('cycle-v2')}catch(e){}
+  if(garder){push();return Promise.resolve()}
+  return sb.from('lunea_data').select('data').eq('user_id',uid).maybeSingle().then(function(r){
+    if(r.error)throw r.error;var d=r.data&&r.data.data,mig=false;
+    try{mig=!!localStorage.getItem('cycle-migrate');localStorage.removeItem('cycle-migrate')}catch(e){}
+    if(d&&d.logged)S=Object.assign(DEF(),d);else if(!mig)S=DEF();
+    try{localStorage.setItem('cycle-v2',JSON.stringify(S))}catch(e){}
+    if(!(d&&d.logged))push()})
+}
 (function(){
   var st=document.createElement('style');
   st.textContent=
@@ -1295,6 +1337,25 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   }
   box.addEventListener('click',function(e){var b=e.target.closest('[data-pr]');if(!b)return;var k=b.dataset.pr;vu=false;var v=k==='stop'?null:{t:k,fin:Date.now()+PR[k][1]*36e5};ecrire(v);serveur(v);prot()});
   setInterval(prot,20000);
+  /* réessayer quand le réseau revient */
+  window.addEventListener('online',function(){try{if(UID&&localStorage.getItem('lunea-dirty')===UID)push()}catch(e){}});
+  /* confirmer une date étonnante */
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('#today,#months .d');if(!b)return;
+    var k=b.id==='today'?key(today):b.getAttribute('data-k'),d=parse(k);
+    if(diff(d,today)>0||S.logged.indexOf(k)>=0)return;
+    var st=model().starts,proche=st.some(function(x){var n=diff(d,x);return n>10&&n<18});
+    var suite=S.logged.indexOf(key(add(d,-1)))>=0||S.logged.indexOf(key(add(d,-2)))>=0;
+    if(proche&&!suite&&!window.confirm('C’est très tôt après tes dernières règles. Noter quand même cette date ?'))e.stopImmediatePropagation();
+  },true);
+  /* fourchette des prochaines règles */
+  var H0=hero;
+  hero=function(m){
+    H0(m);var c=document.querySelector('#hero .hg>div');
+    if(!c||!m.last||!m.mg||c.classList.contains('late'))return;
+    var n=add(m.last,m.c+m.sh),f=document.createElement('div');f.style.cssText='font-size:.85rem;color:var(--muted)';
+    f.textContent='entre le '+fmtS(add(n,-m.mg))+' et le '+fmtS(add(n,m.mg));c.appendChild(f);
+  };
   var H=hero;
   hero=function(m){
     H(m);
@@ -1316,6 +1377,7 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   setTimeout(render,0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
