@@ -104,7 +104,7 @@ export default async function handler(req, res) {
 async function protections(res, E) {
   const H = { apikey: E.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + E.SUPABASE_SERVICE_KEY };
   const base = E.SUPABASE_URL + '/rest/v1/';
-  const r = await fetch(base + 'prot_rappels?due=lte.' + new Date().toISOString() + '&select=user_id', { headers: H });
+  const r = await fetch(base + 'prot_rappels?due=lte.' + new Date().toISOString() + '&select=*', { headers: H });
   if (!r.ok) return res.status(500).json({ error: 'Lecture impossible', status: r.status });
   let sent = 0, failed = 0;
   for (const row of await r.json()) {
@@ -121,7 +121,16 @@ async function protections(res, E) {
         },
         body: encrypt(sub, JSON.stringify({ title: 'Lunéa 🌙', body: 'Petit rappel : c’est l’heure 💗', url: '/', tag: 'lunea-protection' }))
       });
-      if (p.ok || p.status === 404 || p.status === 410) {
+      const next = new Date(Date.now() + (row.heures || 0) * 36e5);
+      const heure = (d) => Number(d.toLocaleString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }));
+      if (row.nuit && (heure(next) >= 23 || heure(next) < 7)) {
+        next.setUTCMinutes(0, 0, 0);
+        while (heure(next) !== 7) next.setTime(next.getTime() + 36e5);
+      }
+      if (p.ok && row.heures && row.fin && next < new Date(row.fin)) {
+        await fetch(base + 'prot_rappels?' + q, { method: 'PATCH', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ due: next.toISOString() }) });
+        sent++;
+      } else if (p.ok || p.status === 404 || p.status === 410) {
         await fetch(base + 'prot_rappels?' + q, { method: 'DELETE', headers: H });
         if (p.ok) sent++;
       } else failed++;
