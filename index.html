@@ -1210,7 +1210,7 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
     var a=(i-1)/c*2*Math.PI-Math.PI/2,fz=!S.simple&&i>=c-18&&i<=c-12,now=i===Math.min(day,c);
     o+='<circle cx="'+(160+125*Math.cos(a)).toFixed(1)+'" cy="'+(160+125*Math.sin(a)).toFixed(1)+'" r="'+(now?9:3.5)+'" style="fill:'+(i<=m.p?'var(--m)':fz?'var(--o)':'#8D7BC0')+'"'+(now?' stroke="#fff" stroke-width="3"':'')+'/>';
   }
-  var k=late?3:day<=m.p?0:day<c-18?1:(!S.simple&&day<=c-12)?2:3;
+  var k=late?3:(day<=m.p&&!(m.last&&S.end===key(m.last)))?0:day<c-18?1:(!S.simple&&day<=c-12)?2:3;
   var eyes=k===0?'<path d="M121 158q11 9 22 0M177 158q11 9 22 0"/>':k===2?'<path d="M121 162q11-14 22 0M177 162q11-14 22 0"/>':'<path d="M132 154v8M188 154v8" stroke-width="11"/>';
   var mouth=late?'M148 196h24':['M148 195q12 7 24 0','M144 190q16 16 32 0','M140 188q20 26 40 0','M147 194q13 10 26 0'][k];
   var msg=late?'Prends soin de toi.':['Doucement, je veille sur toi.','Ça repart, on y va ?','Tu rayonnes aujourd’hui.','Écoute-toi ce soir.'][k];
@@ -1230,7 +1230,7 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   '.dial .dc{position:static;padding:0}.dial .dp svg{width:16px;height:16px}'+
   '#today.cta{background:var(--m);color:#1B0A2E;border-radius:99px;margin:14px 0 8px}'+
   '#gocal.cta{background:none;color:var(--ink);border:2px solid var(--line);border-radius:99px;box-shadow:none}'+
-  '.qa{display:none}';
+  '.qa{display:none}#fin.cta{background:var(--m);color:#1B0A2E;border-radius:99px;margin:14px 0 8px}';
   st.textContent+=
   'body{background:linear-gradient(#0A0520,#1D0F45 55vh,#4A2466 78vh,#8A3B6B 100vh,#150A26 130vh) no-repeat #150A26}'+
   'header{background:none}header::before,body::before{display:none}.top{justify-content:center}'+
@@ -1269,8 +1269,28 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
     anim(sp,st);st.textContent=st.textContent.split('@ID').join('#spl');
     setTimeout(function(){sp.classList.add('out');setTimeout(function(){sp.remove()},950)},4200);
   }
+  /* bouton « Mes règles sont terminées » */
+  var H=hero;
+  hero=function(m){
+    H(m);
+    var b=$('fin');
+    if(!b){b=document.createElement('button');b.id='fin';b.className='cta';$('today').after(b)}
+    var day=m.last?diff(today,m.last)+1:0,fini=!!(m.last&&S.end===key(m.last));
+    var enCours=day>=1&&day<=10&&!fini;
+    b.textContent='Mes règles sont terminées';b.hidden=!enCours;$('today').hidden=enCours;
+    if(fini&&day<=m.p){var t=document.querySelector('#hero .dp span:last-child');if(t)t.textContent='Règles terminées';var w=document.querySelector('#hero .mm');if(w)w.textContent='C’est fini, bravo à toi.'}
+    b.onclick=function(){
+      var prev=S.logged.slice(),old=S.end,dernier=day>1?day-1:1;
+      for(var i=0;i<dernier;i++){var k=key(add(m.last,i));if(S.logged.indexOf(k)<0)S.logged.push(k)}
+      if(day>1){var j=S.logged.indexOf(key(today));if(j>=0)S.logged.splice(j,1)}
+      S.end=key(m.last);save();render();
+      toast('Fin des règles notée',function(){S.logged=prev;S.end=old;save();render()});
+    };
+  };
+  setTimeout(render,0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
