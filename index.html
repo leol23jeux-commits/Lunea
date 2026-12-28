@@ -1270,6 +1270,31 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
     setTimeout(function(){sp.classList.add('out');setTimeout(function(){sp.remove()},950)},4200);
   }
   /* bouton « Mes règles sont terminées » */
+  /* une seule notification à l'ouverture */
+  var NB=ntfBuild;ntfBuild=function(){return NB().slice(0,1)};
+  /* rappel pour changer de protection */
+  var box=document.createElement('div');box.className='card';box.hidden=true;box.style.textAlign='center';
+  var PR={s:['Serviette',4],t:['Tampon',4],c:['Coupe',6]},CLE='lunea-prot';
+  function lire(){try{return JSON.parse(localStorage.getItem(CLE))}catch(e){return null}}
+  function ecrire(v){try{v?localStorage.setItem(CLE,JSON.stringify(v)):localStorage.removeItem(CLE)}catch(e){}}
+  var vu=false,actif=false;
+  function serveur(v){ /* programme le rappel en ligne */
+    if(!sb)return;sb.auth.getUser().then(function(x){var u=x.data&&x.data.user;if(!u)return;
+      var q=v?sb.from('prot_rappels').upsert({user_id:u.id,due:new Date(v.fin).toISOString()}):sb.from('prot_rappels').delete().eq('user_id',u.id);
+      q.then(function(r){if(r.error)console.error(r.error)})});
+  }
+  function prot(){
+    var r=lire(),h='<b>Rappel de protection</b>';
+    box.hidden=!actif&&!r;
+    if(!r){h+='<div class="chips" style="justify-content:center;margin:10px 0 0">';for(var k in PR)h+='<button class="chip" data-pr="'+k+'">'+PR[k][0]+' ('+PR[k][1]+' h)</button>';h+='</div>'}
+    else{var reste=Math.ceil((r.fin-Date.now())/60000);
+      h+='<p style="margin:8px 0">'+(reste>0?PR[r.t][0]+' : à changer dans '+Math.floor(reste/60)+' h '+p2(reste%60):'Il est temps de changer.')+'</p><button class="ghost" data-pr="stop">C’est changé / arrêter</button>';
+      if(reste<=0&&!vu&&!document.hidden&&ntfReady()){vu=true;ntfShow({t:'Pense à te changer',b:'Ta protection est en place depuis '+PR[r.t][1]+' heures.',a:[{l:'OK',p:1}]})}}
+    h+='<p class="note" style="margin:8px 0 0">Pour être prévenue même Lunéa fermée : connecte-toi et active « Rappel avant mes règles » dans les Réglages. Tampon ou coupe : jamais plus de 8 h ; en cas de fièvre soudaine, retire-le et appelle un médecin.</p>';
+    if(box.innerHTML!==h)box.innerHTML=h;
+  }
+  box.addEventListener('click',function(e){var b=e.target.closest('[data-pr]');if(!b)return;var k=b.dataset.pr;vu=false;var v=k==='stop'?null:{t:k,fin:Date.now()+PR[k][1]*36e5};ecrire(v);serveur(v);prot()});
+  setInterval(prot,20000);
   var H=hero;
   hero=function(m){
     H(m);
@@ -1277,6 +1302,7 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
     if(!b){b=document.createElement('button');b.id='fin';b.className='cta';$('today').after(b)}
     var day=m.last?diff(today,m.last)+1:0,fini=!!(m.last&&S.end===key(m.last));
     var enCours=day>=1&&day<=10&&!fini;
+    if(!box.isConnected)b.after(box);actif=enCours;prot();
     b.textContent='Mes règles sont terminées';b.hidden=!enCours;$('today').hidden=enCours;
     if(fini&&day<=m.p){var t=document.querySelector('#hero .dp span:last-child');if(t)t.textContent='Règles terminées';var w=document.querySelector('#hero .mm');if(w)w.textContent='C’est fini, bravo à toi.'}
     b.onclick=function(){
@@ -1290,6 +1316,7 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   setTimeout(render,0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
