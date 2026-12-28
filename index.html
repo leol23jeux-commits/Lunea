@@ -1337,11 +1337,11 @@ function loadRemote(uid){
     if(r&&r.fin<=Date.now()&&!document.hidden&&ntfReady()){
       ntfShow({t:'Pense à te changer',b:'C’est l’heure de changer ta protection.',a:[{l:'OK',p:1}]});
       if(r.auto){r.fin=prochain(o);ecrit('lunea-prot',r)}else{arreter();r=null}}
-    box.hidden=!actif&&!r;
+    box.hidden=false;
     var h='<button class="ghost" data-pr="reg" aria-label="Réglages du rappel" style="position:absolute;top:10px;right:10px;display:inline-block;width:auto;margin:0;padding:4px 10px">⚙︎</button><b>Rappel de protection</b>';
     if(r){var m=Math.max(0,Math.ceil((r.fin-Date.now())/60000));
       h+='<p style="margin:10px 0">Prochain rappel dans '+Math.floor(m/60)+' h '+p2(m%60)+'</p><button class="ghost" data-pr="ok">C’est changé</button>'+(r.auto?'':' <button class="ghost" data-pr="stop">Arrêter</button>')}
-    else h+='<p style="margin:10px 0">'+(o.auto?'Aucun rappel en cours':'Rappels automatiques désactivés')+'</p><button class="ghost" data-pr="go">Me le rappeler dans '+o.h+' h</button>';
+    else h+='<p style="margin:10px 0">'+(!o.auto?'Rappels automatiques désactivés':actif?'Aucun rappel en cours':'Démarre tout seul pendant tes règles')+'</p><button class="ghost" data-pr="go">Me le rappeler dans '+o.h+' h</button>';
     if(ouvert){
       h+='<p style="margin:14px 0 6px">Toutes les…</p><div class="chips" style="justify-content:center;margin:0">';
       [2,3,4,5,6,8].forEach(function(n){h+='<button class="chip" data-h="'+n+'" aria-pressed="'+(o.h===n)+'">'+n+' h</button>'});
@@ -1399,6 +1399,7 @@ function loadRemote(uid){
   setTimeout(render,0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
