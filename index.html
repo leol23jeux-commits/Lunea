@@ -1356,6 +1356,13 @@ function fx(sel){
   }
   function lancer(auto){var v={fin:prochain(reg()),auto:auto};ecrit('lunea-prot',v);serveur(v)}
   function arreter(){ecrit('lunea-prot',null);serveur(null)}
+  var dernier='';
+  function tic(){
+    var r=lit('lunea-prot'),c=box.querySelector('#cpt');if(!r||!c)return;
+    var reste=Math.max(0,Math.round((r.fin-Date.now())/1000));
+    c.textContent=Math.floor(reste/3600)+':'+p2(Math.floor(reste/60)%60)+':'+p2(reste%60);
+    box.querySelector('#cpb').style.width=Math.min(100,reste/(reg().h*36e3))+'%';
+  }
   function prot(){
     var o=reg(),r=lit('lunea-prot');
     if(r&&r.auto&&(!actif||!o.auto)){arreter();r=null}
@@ -1365,15 +1372,16 @@ function fx(sel){
       if(r.auto){r.fin=prochain(o);ecrit('lunea-prot',r)}else{arreter();r=null}}
     box.hidden=false;
     var h='<button class="ghost" data-pr="reg" aria-label="Réglages du rappel" style="position:absolute;top:10px;right:10px;display:inline-block;width:auto;margin:0;padding:4px 10px">⚙︎</button><b>Rappel de protection</b>';
-    if(r){var m=Math.max(0,Math.ceil((r.fin-Date.now())/60000));
-      h+='<p style="margin:10px 0">Prochain rappel dans '+Math.floor(m/60)+' h '+p2(m%60)+'</p><button class="ghost" data-pr="ok">C’est changé</button>'+(r.auto?'':' <button class="ghost" data-pr="stop">Arrêter</button>')}
+    if(r){var dh=new Date(r.fin);
+      h+='<p style="margin:12px 0 0;color:var(--muted)">Prochain rappel à '+p2(dh.getHours())+' h '+p2(dh.getMinutes())+'</p><p id="cpt" style="font:800 2.6rem var(--hd);margin:4px 0;font-variant-numeric:tabular-nums"></p><div class="hb" style="margin:0 0 12px"><i id="cpb"></i></div><button class="ghost" data-pr="ok">C’est changé</button>'+(r.auto?'':' <button class="ghost" data-pr="stop">Arrêter</button>')}
     else h+='<p style="margin:10px 0">'+(!o.auto?'Rappels automatiques désactivés':actif?'Aucun rappel en cours':'Démarre tout seul pendant tes règles')+'</p><button class="ghost" data-pr="go">Me le rappeler dans '+o.h+' h</button>';
     if(ouvert){
       h+='<p style="margin:14px 0 6px">Toutes les…</p><div class="chips" style="justify-content:center;margin:0">';
       [2,3,4,5,6,8].forEach(function(n){h+='<button class="chip" data-h="'+n+'" aria-pressed="'+(o.h===n)+'">'+n+' h</button>'});
       h+='</div><div class="chips" style="justify-content:center;margin:10px 0 0"><button class="chip" data-pr="auto" aria-pressed="'+o.auto+'">Automatique : '+(o.auto?'oui':'non')+'</button><button class="chip" data-pr="nuit" aria-pressed="'+o.nuit+'">Silence la nuit : '+(o.nuit?'oui':'non')+'</button></div>'+
       '<p class="note" style="margin:10px 0 0">App fermée : connecte-toi et active « Rappel avant mes règles ». Tampon ou coupe : jamais plus de 8 h, change-le avant de dormir et au réveil. Fièvre soudaine : retire-le et appelle un médecin.</p>'}
-    if(box.innerHTML!==h)box.innerHTML=h;
+    if(dernier!==h){dernier=h;box.innerHTML=h}
+    tic();
   }
   box.addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;var o=reg(),k=b.dataset.pr,r=lit('lunea-prot');
@@ -1384,7 +1392,7 @@ function fx(sel){
     else{if(b.dataset.h)o.h=+b.dataset.h;else if(k==='auto')o.auto=!o.auto;else if(k==='nuit')o.nuit=!o.nuit;else return;
       ecrit('lunea-prot-reg',o);if(r)lancer(r.auto&&o.auto)}
     prot()});
-  setInterval(prot,20000);
+  setInterval(prot,20000);setInterval(tic,1000);
   /* réessayer quand le réseau revient */
   window.addEventListener('online',function(){try{if(UID&&localStorage.getItem('lunea-dirty')===UID)push()}catch(e){}});
   /* confirmer une date étonnante */
@@ -1426,6 +1434,7 @@ function fx(sel){
   setTimeout(function(){fx('#hero .mn')},0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
