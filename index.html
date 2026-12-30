@@ -1502,9 +1502,51 @@ function fx(sel){
     else if(d.k)un(d.k,d.v);
     else if(d.f||d.b){var u=ui();if(d.f)u.fond=d.f;else{var x=BLOCS.filter(function(z){return z[0]===d.b})[0];u[x[0]]=!voit(x)}S.ui=u;save();render();panneau()}});
   perso.addEventListener('change',function(e){var t=e.target;if(t.id==='nomLune')un('nom',t.value.trim().slice(0,20));else if(t.type==='color')un(t.dataset.k,t.value)});
+  /* parcours de personnalisation, une seule fois */
+  var guide=null,etape=0;
+  var ETAPES=['Comment tu t’appelles ?','Choisis ta lune','Son visage','Ses accessoires','Ton fond','Ton accueil'];
+  function ecran(){
+    var LUNE=catalogue(),l=maLune(),h='<div style="max-width:440px;margin:0 auto;text-align:center">'+
+      '<p class="note">Étape '+(etape+1)+' sur '+ETAPES.length+'</p><div class="hb"><i style="width:'+Math.round((etape+1)/ETAPES.length*100)+'%"></i></div>'+
+      '<svg viewBox="30 0 260 300" style="width:150px;filter:drop-shadow(0 0 16px '+l.halo+'88)" aria-hidden="true"><circle cx="160" cy="160" r="92" fill="'+l.c+'"/>'+decor(l,LUNE.yeux.ronds[1],LUNE.bouche.sourire[1])+'</svg><h2 style="margin:8px 0">'+ETAPES[etape]+'</h2>';
+    if(etape===0)h+='<input class="inp" id="gNom" maxlength="30" placeholder="Ton prénom" value="'+esc(S.name||'')+'"><input class="inp" id="gLune" maxlength="20" placeholder="Le nom de ta lune (si tu veux)" value="'+esc(l.nom)+'">';
+    if(etape===1)h+=titre('Sa couleur')+pastilles('c',l)+titre('Sa lueur')+pastilles('halo',l)+titre('Ses joues')+pastilles('joues',l);
+    if(etape===2)h+=titre('Ses yeux')+choixListe('yeux',l)+titre('Sa bouche')+choixListe('bouche',l);
+    if(etape===3)h+=titre('Sur la tête')+choixListe('tete',l)+titre('Sur le visage')+choixListe('vis',l)+titre('Autour du cou')+choixListe('cou',l)+titre('Motif')+choixListe('motif',l);
+    function degrade(k){return 'linear-gradient('+((FONDS[k]||[])[1]||'#0A0520,#1D0F45 55%,#8A3B6B')+')'}
+    if(etape===4){h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">';Object.keys(FONDS).forEach(function(k){h+='<button data-f="'+k+'" aria-pressed="'+(ui().fond===k)+'" style="height:120px;border-radius:16px;cursor:pointer;color:#fff;font:600 .85rem var(--bd);background:'+degrade(k).replace(/ 55vh/,' 55%')+';border:3px solid '+(ui().fond===k?'#fff':'transparent')+'">'+FONDS[k][0]+'</button>'});h+='</div>'}
+    if(etape===5){
+      var EX={bonjour:'Bonjour'+(S.name?', '+esc(S.name):'')+' 👋',semaine:'L  M  M  J  V  S  D',conseil:'💡 Repose-toi si tu en as besoin.',dates:'🩸 Prochaines règles : dans 12 jours',rappel:'⏰ Rappel de protection : 3:59:00'};
+      h+='<p class="note">Voici un exemple. Touche un élément pour l’afficher ou le masquer.</p><div style="border:2px solid var(--line);border-radius:24px;padding:12px;background:'+degrade(ui().fond).replace(/ 55vh/,' 55%')+'"><div style="font-size:2rem">🌙</div>';
+      BLOCS.forEach(function(b){if(!EX[b[0]])return;var on=voit(b);h+='<button data-b="'+b[0]+'" aria-pressed="'+!!on+'" style="display:block;width:100%;margin:8px 0 0;padding:10px;border-radius:14px;cursor:pointer;color:#fff;font:600 .85rem var(--bd);white-space:pre-wrap;background:'+(on?'#ffffff26':'none')+';border:2px '+(on?'solid #ffffff55':'dashed #ffffff44')+';opacity:'+(on?1:.45)+'">'+EX[b[0]]+(on?'':' (masqué)')+'</button>'});
+      h+='</div><div class="chips" style="justify-content:center;margin-top:12px">';BLOCS.forEach(function(b){if(!EX[b[0]])h+='<button class="chip" data-b="'+b[0]+'" aria-pressed="'+!!voit(b)+'">'+b[1]+'</button>'});h+='</div>'}
+    h+='<button class="cta g" data-g="suite" style="margin-top:22px">'+(etape===ETAPES.length-1?'C’est parti !':'Continuer')+'</button>'+
+      (etape?'<button class="ghost" data-g="retour">Retour</button> ':'')+'<button class="ghost" data-g="passer">Passer</button></div>';
+    var y=guide.scrollTop;guide.innerHTML=h;guide.scrollTop=y;
+  }
+  function noms(){var a=$('gNom'),b=$('gLune');if(a){S.name=a.value.trim().slice(0,30);var l=maLune();l.nom=b.value.trim().slice(0,20);S.lune=l;save()}}
+  function fini(){S.persoFait=true;save();guide.remove();guide=null;render();panneau();window.scrollTo(0,0)}
+  function ouvrir(){
+    guide=document.createElement('div');guide.id='guide';etape=0;
+    guide.style.cssText='position:fixed;inset:0;z-index:49;overflow:auto;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 24px)';
+    guide.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var d=b.dataset;noms();
+      if(d.g==='passer')return fini();
+      if(d.g==='suite'){if(etape===ETAPES.length-1)return fini();etape++;guide.scrollTop=0}
+      else if(d.g==='retour'){etape--;guide.scrollTop=0}
+      else if(d.k){var l=maLune();l[d.k]=d.v;S.lune=l;save()}
+      else if(d.f||d.b){var u=ui();if(d.f)u.fond=d.f;else{var x=BLOCS.filter(function(z){return z[0]===d.b})[0];u[x[0]]=!voit(x)}S.ui=u;save()}
+      ecran()});
+    guide.addEventListener('change',function(e){var t=e.target;if(t.type==='color'){var l=maLune();l[t.dataset.k]=t.value;S.lune=l;save();ecran()}});
+    document.body.appendChild(guide);ecran();
+  }
+  var attente=setInterval(function(){
+    if(S.persoFait){clearInterval(attente);return}
+    if(!guide&&ntfReady()){clearInterval(attente);$('ntf').innerHTML='';ouvrir()}
+  },700);
   setTimeout(function(){fx('#hero .mn')},0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
