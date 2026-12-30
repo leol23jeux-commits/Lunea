@@ -1447,9 +1447,11 @@ function fx(sel){
     var day=m.last?diff(today,m.last)+1:0,fini=!!(m.last&&S.end===key(m.last));
     var enCours=day>=1&&day<=10&&!fini;
     if(!box.isConnected)b.after(box);actif=!!m.last&&day>=1&&day<=m.p&&!fini;finPer=m.last?add(m.last,m.p):null;prot();
-    b.textContent='Mes règles sont terminées';b.hidden=!enCours;$('today').hidden=enCours;
+    var recent=day>=1&&day<=10;
+    b.textContent=fini?'Finalement, j’ai encore mes règles':'Mes règles sont terminées';b.hidden=!recent;$('today').hidden=recent;
     if(fini&&day<=m.p){var t=document.querySelector('#hero .dp span:last-child');if(t)t.textContent='Règles terminées';var w=document.querySelector('#hero .mm');if(w)w.textContent='C’est fini, bravo à toi.'}
     b.onclick=function(){
+      if(fini){delete S.end;var k0=key(today);if(S.logged.indexOf(k0)<0)S.logged.push(k0);save();render();toast('C’est noté : tes règles continuent');return}
       var prev=S.logged.slice(),old=S.end,dernier=day>1?day-1:1;
       for(var i=0;i<dernier;i++){var k=key(add(m.last,i));if(S.logged.indexOf(k)<0)S.logged.push(k)}
       if(day>1){var j=S.logged.indexOf(key(today));if(j>=0)S.logged.splice(j,1)}
@@ -1573,9 +1575,29 @@ function fx(sel){
   function phrase(){var p=S.name?' '+S.name:'',L=['Salut'+p+', moi c’est '+nomLune()+' !','Coucou'+p+' ! Comment tu vas ?','Contente de te voir'+p+'.','Pense à boire un peu d’eau'+p+'.','Je suis là si tu veux noter ta journée.'];return L[Math.floor(Math.random()*L.length)]}
   var HN=hero;hero=function(m){HN(m);var b=document.querySelector('#hero .mm');if(b&&parle){if(parle===true)parle=phrase();b.textContent=parle}};
   document.addEventListener('click',function(e){if(!e.target.closest('#hero .mn'))return;var b=document.querySelector('#hero .mm');if(b)b.textContent=phrase()});
+  /* les autres pages : même univers que l'accueil */
+  [['day','Ma journée','Dis-moi comment ça va.'],['stats','Mon bilan','Ce que tes cycles racontent.'],['learn','Le guide','Comprendre, sans tabou.'],['cal','Mon calendrier','Touche le premier jour de tes règles.']].forEach(function(x){
+    var d=document.createElement('div');d.className='pg';d.innerHTML='<div class="pgl"></div><div><h2>'+x[1]+'</h2><p>'+x[2]+'</p></div>';
+    var sec=$(x[0]);if(x[0]==='cal')sec.insertBefore(d,sec.children[1]);else sec.insertBefore(d,sec.firstChild)});
+  var HG=hero;hero=function(m){HG(m);var l=maLune(),LUNE=catalogue();document.querySelectorAll('.pgl').forEach(function(e){e.innerHTML='<svg viewBox="30 0 260 300" width="84" aria-hidden="true" style="filter:drop-shadow(0 0 14px '+l.halo+'99)"><circle cx="160" cy="160" r="92" fill="'+l.c+'"/>'+decor(l,LUNE.yeux.ronds[1],LUNE.bouche.sourire[1])+'</svg>'})};
+  var sp2=document.createElement('style');
+  sp2.textContent=
+  '.pg{display:flex;align-items:center;gap:14px;margin:10px 0 18px;padding:16px;border-radius:28px;border:1px solid #ffffff1a;background:radial-gradient(1.5px 1.5px at 30px 20px,#fff9,transparent),radial-gradient(1px 1px at 80px 60px,#fff7,transparent),linear-gradient(135deg,#0A0520,#2A1560 60%,#6B2F6B);background-size:110px 90px,130px 110px,100% 100%}'+
+  '.pg h2{font:800 1.5rem var(--hd);margin:0}.pg p{margin:4px 0 0;color:#CDB4FF;font-size:.9rem}.pgl{flex:none;width:84px}'+
+  '#stats>h2.t:first-of-type,#cal>div:first-child h2{display:none}'+
+  '#day h3,#stats h3{font-family:var(--hd)}'+
+  '#day .chips{background:var(--surface);border-radius:22px;padding:14px;border:1px solid var(--line)}#day #ct{border:0;padding:0;background:none}'+
+  '#day .chip{padding:11px 15px;background:var(--bg)}#day .chip[aria-pressed=true],#ai .chip:active{background:linear-gradient(135deg,var(--ph1,var(--m)),var(--ph2,var(--l)));color:#fff;border-color:transparent}'+
+  '#day .inp{border-radius:20px}#dtitle{font-size:1.2rem}'+
+  '#stats .stat .card{background:linear-gradient(150deg,#3A2070,#1D0F45);border:1px solid #ffffff1a}#stats .stat b{font-size:2rem;color:#F4ECD8}'+
+  '#learn details{border-radius:20px;border-left:5px solid var(--l);background:var(--surface)}#learn .ph{background:linear-gradient(120deg,color-mix(in srgb,var(--c) 28%,var(--surface)),var(--surface))}'+
+  '#cal .month{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:14px 10px}#cal .d.today{box-shadow:0 0 0 3px #F4ECD8,0 0 16px #F4ECD8}'+
+  '#ai .bub.a{background:linear-gradient(150deg,#32195F,#22123E);border:1px solid #ffffff1a}#ai .chip{background:var(--surface)}';
+  document.head.appendChild(sp2);
   setTimeout(function(){fx('#hero .mn')},0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
