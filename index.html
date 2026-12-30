@@ -1202,6 +1202,12 @@ function ntfBoot(){var tries=0,iv=setInterval(function(){if(++tries>150){clearIn
 var awayAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){awayAt=Date.now();return}if(awayAt&&Date.now()-awayAt>30*60*1000&&ntfReady()){awayAt=0;$('ntf').innerHTML='';ntfRun()}});
 ntfBoot();
 /* ===== Lunéa : lune avec visage (à coller juste sous la ligne ntfBoot(); ) ===== */
+function maLune(){return Object.assign({c:'#F4ECD8',acc:'',nom:''},S.lune||{})}
+function accLune(){return {
+  noeud:'<g fill="#FF6F86"><path d="M205 82l-30-17v34zM205 82l30-17v34z"/><circle cx="205" cy="82" r="8"/></g>',
+  couronne:'<path d="M122 80l-4-42 23 20 19-30 19 30 23-20-4 42z" fill="#FFC247"/>',
+  lunettes:'<g fill="none" stroke="#24103F" stroke-width="5"><circle cx="132" cy="158" r="22"/><circle cx="188" cy="158" r="22"/><path d="M154 156h12"/></g>',
+  fleur:'<g fill="#FF9FC4"><circle cx="108" cy="88" r="11"/><circle cx="126" cy="100" r="11"/><circle cx="119" cy="120" r="11"/><circle cx="97" cy="120" r="11"/><circle cx="90" cy="100" r="11"/><circle cx="108" cy="105" r="9" fill="#FFC247"/></g>'}[maLune().acc]||''}
 function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   var c=m.c,p=late?.5:Math.min(day/c,1),r=92,x=Math.max(.5,r*Math.abs(Math.cos(2*Math.PI*p))),w=p<.5;
   var lit='M160 68A'+r+' '+r+' 0 0 '+(w?1:0)+' 160 252A'+x.toFixed(1)+' '+r+' 0 0 '+(w?(p<.25?0:1):(p<.75?0:1))+' 160 68';
@@ -1214,10 +1220,10 @@ function dialSVG(m,day,late){ /* remplace l'ancien cercle */
   var eyes=k===0?'<path d="M121 158q11 9 22 0M177 158q11 9 22 0"/>':k===2?'<path d="M121 162q11-14 22 0M177 162q11-14 22 0"/>':'<path d="M132 154v8M188 154v8" stroke-width="11"/>';
   var mouth=late?'M148 196h24':['M148 195q12 7 24 0','M144 190q16 16 32 0','M140 188q20 26 40 0','M147 194q13 10 26 0'][k];
   var msg=late?'Prends soin de toi.':['Doucement, je veille sur toi.','Ça repart, on y va ?','Tu rayonnes aujourd’hui.','Écoute-toi ce soir.'][k];
-  return '<svg class="mn" viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="92" fill="#2A1B52"/><path d="'+lit+'" fill="#F4ECD8"/>'+
+  return '<svg class="mn" viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="92" fill="#2A1B52"/><path d="'+lit+'" fill="'+maLune().c+'"/>'+
    '<defs><radialGradient id="vol" cx="32%" cy="28%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#12052E" stop-opacity=".75"/></radialGradient></defs><circle cx="160" cy="160" r="92" fill="url(#vol)"/>'+
    '<g fill="none" stroke="#8B62A8" stroke-width="6" stroke-linecap="round">'+eyes+'<path d="'+mouth+'"/></g>'+
-   '<g fill="#FF8FA6" opacity=".6"><ellipse cx="115" cy="182" rx="12" ry="7"/><ellipse cx="205" cy="182" rx="12" ry="7"/></g>'+o+'</svg><p class="mm">'+msg+'</p>';
+   '<g fill="#FF8FA6" opacity=".6"><ellipse cx="115" cy="182" rx="12" ry="7"/><ellipse cx="205" cy="182" rx="12" ry="7"/></g>'+accLune()+o+'</svg><p class="mm">'+(maLune().nom?'<b>'+esc(maLune().nom)+'</b> : ':'')+msg+'</p>';
 }
 /* ---- prévisions : les cycles aberrants sont ignorés ---- */
 function model(){
@@ -1334,14 +1340,14 @@ function fx(sel){
  '@keyframes nha{to{transform:scale(1.25);opacity:.04}}@keyframes nro{to{transform:rotate(360deg)}}@keyframes npop{from{transform:scale(0)}}'+
  '@keyframes noff{to{opacity:0}}@keyframes non{to{opacity:1}}@keyframes nwk{50%{transform:scaleY(.1)}}@keyframes nlt{from{opacity:0;transform:rotateX(-100deg) translateY(30px) scale(.3)}}';
 }
-    anim(sp,st);st.textContent=st.textContent.split('@ID').join('#spl');
+    anim(sp,st);var sl=sp.querySelector('.nm circle');if(sl)sl.setAttribute('fill',maLune().c);st.textContent=st.textContent.split('@ID').join('#spl');
     setTimeout(function(){sp.classList.add('out');setTimeout(function(){sp.remove()},950)},4200);
   }
   /* bouton « Mes règles sont terminées » */
   /* une seule notification à l'ouverture */
   var NB=ntfBuild;ntfBuild=function(){return NB().slice(0,1)};
   /* rappel pour changer de protection : automatique pendant les règles */
-  var box=document.createElement('div');box.className='card';box.style.cssText='text-align:center;position:relative';box.hidden=true;
+  var box=document.createElement('div');box.id='rap';box.className='card';box.style.cssText='text-align:center;position:relative';box.hidden=true;
   var actif=false,finPer=null,ouvert=false;
   function lit(c){try{return JSON.parse(localStorage.getItem(c))}catch(e){return null}}
   function ecrit(c,v){try{v?localStorage.setItem(c,JSON.stringify(v)):localStorage.removeItem(c)}catch(e){}}
@@ -1431,9 +1437,45 @@ function fx(sel){
     };
   };
   setTimeout(render,0);
+  /* personnaliser sa lune */
+  var perso=document.createElement('div');perso.style.textAlign='center';var choix=false,HP=hero;
+  var FONDS={nuit:['Nuit',''],aurore:['Aurore','#1B0B2E,#5A1F55 55vh,#B4536A'],ocean:['Océan','#04121F,#0B3550 55vh,#1C6E7A'],foret:['Forêt','#07140F,#123A2A 55vh,#3E6B45'],noir:['Noir','#000,#000']};
+  var BLOCS=[['bonjour','Bonjour','#home #hi{display:flex!important}',false],['semaine','Ma semaine','#home #wkc{display:block!important}',false],['conseil','Conseil du jour','#home #tip{display:flex!important}',false],['dates','Prochaines dates','#home #nxt:not([hidden]){display:block!important}',false],['rappel','Rappel protection','',true],['anim','Animations 3D','',true]];
+  var sty=document.createElement('style');document.head.appendChild(sty);
+  function ui(){return Object.assign({fond:'nuit'},S.ui||{})}
+  function voit(b){var v=ui()[b[0]];return v===undefined?b[3]:v}
+  function applique(){
+    var css='',f=(FONDS[ui().fond]||FONDS.nuit)[1];
+    if(f)css+='body{background:linear-gradient('+f+') fixed!important}';
+    BLOCS.forEach(function(b){if(voit(b)&&b[2])css+=b[2];
+      if(!voit(b)&&b[0]==='rappel')css+='#home #rap{display:none!important}';
+      if(!voit(b)&&b[0]==='anim')css+='.rv{opacity:1!important;transform:none!important}section{animation:none!important}#hero .mn{transform:none!important}'});
+    sty.textContent=css;
+  }
+  function panneau(){
+    var l=maLune(),h='<button class="ghost" data-l="ouvre">🎨 Personnaliser mon Lunéa</button>';
+    if(choix){h+='<div class="card"><p style="margin:0 0 8px">Sa couleur</p><div class="chips" style="justify-content:center">';
+      [['#F4ECD8','Ivoire'],['#FFD1DC','Rose'],['#CDE3FF','Bleu'],['#D8CCFF','Lilas'],['#CFF3DF','Menthe'],['#FFE29A','Miel']].forEach(function(x){h+='<button data-c="'+x[0]+'" aria-label="'+x[1]+'" aria-pressed="'+(l.c===x[0])+'" style="width:40px;height:40px;border-radius:50%;cursor:pointer;background:'+x[0]+';border:4px solid '+(l.c===x[0]?'#fff':'transparent')+'"></button>'});
+      h+='</div><p style="margin:0 0 8px">Son accessoire</p><div class="chips" style="justify-content:center">';
+      [['','Aucun'],['noeud','Nœud'],['couronne','Couronne'],['lunettes','Lunettes'],['fleur','Fleur']].forEach(function(x){h+='<button class="chip" data-a="'+x[0]+'" aria-pressed="'+(l.acc===x[0])+'">'+x[1]+'</button>'});
+      h+='</div><input class="inp" id="nomLune" maxlength="20" placeholder="Donne-lui un nom" value="'+esc(l.nom)+'" style="margin-bottom:0">';
+      h+='<p style="margin:16px 0 8px">Mon fond</p><div class="chips" style="justify-content:center">';
+      Object.keys(FONDS).forEach(function(k){h+='<button class="chip" data-f="'+k+'" aria-pressed="'+(ui().fond===k)+'">'+FONDS[k][0]+'</button>'});
+      h+='</div><p style="margin:0 0 8px">Sur mon accueil</p><div class="chips" style="justify-content:center;margin:0">';
+      BLOCS.forEach(function(b){h+='<button class="chip" data-b="'+b[0]+'" aria-pressed="'+!!voit(b)+'">'+b[1]+'</button>'});
+      h+='</div></div>'}
+    perso.innerHTML=h;
+  }
+  hero=function(m){HP(m);applique();if(!perso.isConnected){$('hero').after(perso);panneau()}};
+  function garde(k,v){var l=maLune();l[k]=v;S.lune=l;save();render();panneau()}
+  perso.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+    if(b.dataset.l){choix=!choix;panneau()}else if(b.dataset.c)garde('c',b.dataset.c);else if(b.dataset.a!==undefined)garde('acc',b.dataset.a);
+    else if(b.dataset.f||b.dataset.b){var u=ui();if(b.dataset.f)u.fond=b.dataset.f;else{var x=BLOCS.filter(function(z){return z[0]===b.dataset.b})[0];u[x[0]]=!voit(x)}S.ui=u;save();render();panneau()}});
+  perso.addEventListener('change',function(e){if(e.target.id==='nomLune')garde('nom',e.target.value.trim().slice(0,20))});
   setTimeout(function(){fx('#hero .mn')},0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
