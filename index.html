@@ -1543,9 +1543,40 @@ function fx(sel){
     if(S.persoFait){clearInterval(attente);return}
     if(!guide&&ntfReady()){clearInterval(attente);$('ntf').innerHTML='';ouvrir()}
   },700);
+  /* la lune raconte les nouveautés, une seule fois */
+  function nomLune(){return maLune().nom||'Lunéa'}
+  function teteLune(t){var l=maLune(),LUNE=catalogue();return '<svg viewBox="30 0 260 300" style="flex:none;width:'+t+'px;align-self:flex-end" aria-hidden="true"><circle cx="160" cy="160" r="92" fill="'+l.c+'"/>'+decor(l,LUNE.yeux.ronds[1],LUNE.bouche.sourire[1])+'</svg>'}
+  function nouveautes(){
+    var p=S.name?esc(S.name):'';
+    var M=['Salut'+(p?' '+p:'')+' ! Moi, c’est '+esc(nomLune())+' 🌙','J’ai plein de nouveautés à te raconter depuis samedi.',
+      '✨ J’ai un nouveau look, et l’ouverture de l’appli aussi.','🎨 Tu peux me personnaliser : couleurs, visage, accessoires, fond et accueil.',
+      '⏰ Pendant tes règles, je peux te rappeler de changer de protection, avec un minuteur.','🩸 Un bouton « Mes règles sont terminées » est là quand tu en as besoin.',
+      '🔮 Mes prévisions sont plus justes, et tes saisies sont mieux protégées.','Voilà'+(p?', '+p:'')+' ! Je suis là quand tu veux 💜'];
+    var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:49;overflow:auto;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 20px) 16px calc(env(safe-area-inset-bottom,0px) + 24px)';
+    o.innerHTML='<div style="max-width:440px;margin:0 auto"><div id="fil" aria-live="polite"></div><button class="cta g" id="finN" style="margin-top:20px">Passer</button></div>';
+    document.body.appendChild(o);var fil=o.querySelector('#fil'),i=0,t;
+    o.querySelector('#finN').onclick=function(){clearTimeout(t);S.nouveau1=true;save();o.remove()};
+    function suite(){
+      var r=document.createElement('div');r.className='arow';r.style.marginTop='10px';
+      r.innerHTML=teteLune(40)+'<div class="bub a"><span class="tp"><i></i><i></i><i></i></span></div>';fil.appendChild(r);o.scrollTop=o.scrollHeight;
+      t=setTimeout(function(){r.querySelector('.bub').innerHTML=M[i++];o.scrollTop=o.scrollHeight;
+        if(i<M.length)t=setTimeout(suite,500);else o.querySelector('#finN').textContent='Découvrir'},900);
+    }
+    suite();
+  }
+  var attente2=setInterval(function(){
+    if(S.nouveau1){clearInterval(attente2);return}
+    if(S.persoFait&&!guide&&ntfReady()){clearInterval(attente2);$('ntf').innerHTML='';nouveautes()}
+  },700);
+  /* la lune parle : quand on la touche, et parfois toute seule */
+  var parle=Math.random()<.34;
+  function phrase(){var p=S.name?' '+S.name:'',L=['Salut'+p+', moi c’est '+nomLune()+' !','Coucou'+p+' ! Comment tu vas ?','Contente de te voir'+p+'.','Pense à boire un peu d’eau'+p+'.','Je suis là si tu veux noter ta journée.'];return L[Math.floor(Math.random()*L.length)]}
+  var HN=hero;hero=function(m){HN(m);var b=document.querySelector('#hero .mm');if(b&&parle){if(parle===true)parle=phrase();b.textContent=parle}};
+  document.addEventListener('click',function(e){if(!e.target.closest('#hero .mn'))return;var b=document.querySelector('#hero .mm');if(b)b.textContent=phrase()});
   setTimeout(function(){fx('#hero .mn')},0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
