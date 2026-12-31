@@ -1405,7 +1405,7 @@ function fx(sel){
     if(ouvert){
       h+='<p style="margin:14px 0 6px">Toutes les…</p><div class="chips" style="justify-content:center;margin:0">';
       [2,3,4,5,6,8].forEach(function(n){h+='<button class="chip" data-h="'+n+'" aria-pressed="'+(o.h===n)+'">'+n+' h</button>'});
-      h+='</div><div class="chips" style="justify-content:center;margin:10px 0 0"><button class="chip" data-pr="auto" aria-pressed="'+o.auto+'">Automatique : '+(o.auto?'oui':'non')+'</button><button class="chip" data-pr="nuit" aria-pressed="'+o.nuit+'">Silence la nuit : '+(o.nuit?'oui':'non')+'</button></div>'+
+      h+='</div><div class="chips" style="justify-content:center;margin:10px 0 0"><button class="chip" data-pr="auto" aria-pressed="'+o.auto+'">Automatique : '+(o.auto?'oui':'non')+'</button><button class="chip" data-pr="nuit" aria-pressed="'+o.nuit+'">Silence la nuit : '+(o.nuit?'oui':'non')+'</button><button class="chip" data-pr="mots" aria-pressed="'+(S.mots!==false)+'">Petits mots matin et soir : '+(S.mots!==false?'oui':'non')+'</button></div>'+
       '<p class="note" style="margin:10px 0 0">App fermée : connecte-toi et active « Rappel avant mes règles ». Tampon ou coupe : jamais plus de 8 h, change-le avant de dormir et au réveil. Fièvre soudaine : retire-le et appelle un médecin.</p>'}
     if(dernier!==h){dernier=h;box.innerHTML=h}
     tic();
@@ -1413,6 +1413,7 @@ function fx(sel){
   box.addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;var o=reg(),k=b.dataset.pr,r=lit('lunea-prot');
     if(k==='reg')ouvert=!ouvert;
+    else if(k==='mots'){S.mots=S.mots===false;save()}
     else if(k==='ok')lancer(!!(r&&r.auto));
     else if(k==='go')lancer(false);
     else if(k==='stop')arreter();
@@ -1594,9 +1595,30 @@ function fx(sel){
   '#cal .month{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:14px 10px}#cal .d.today{box-shadow:0 0 0 3px #F4ECD8,0 0 16px #F4ECD8}'+
   '#ai .bub.a{background:linear-gradient(150deg,#32195F,#22123E);border:1px solid #ffffff1a}#ai .chip{background:var(--surface)}';
   document.head.appendChild(sp2);
+  /* douleur de 0 à 10 */
+  var dz=document.createElement('div');$('cs').after(dz);
+  function jour(){return $('dd').value||key(today)}
+  function douleur(){
+    var e=S.log[jour()]||{},v=e.d,h='<h3>Douleur</h3><div style="background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px;margin:8px 0 18px"><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">';
+    for(var i=0;i<=10;i++)h+='<button class="dl" data-d="'+i+'" aria-pressed="'+(v===i)+'" style="padding:11px 0;border-radius:14px;cursor:pointer;font:700 1rem var(--bd);color:#fff;border:2px solid '+(v===i?'#fff':'transparent')+';background:hsl('+(150-i*15)+' 55% '+(v===i?'45%':'26%')+')">'+i+'</button>';
+    h+='</div><p class="note" style="margin:10px 0 0">0 = aucune, 10 = la pire imaginable.'+(v>=7?' <b>Une douleur aussi forte n’est pas à supporter en silence : parles-en à un médecin ou à un adulte de confiance. Si elle est soudaine ou inhabituelle, appelle le 15 ou le 112.</b>':'')+'</p></div>';
+    dz.innerHTML=h;
+  }
+  dz.addEventListener('click',function(e){var b=e.target.closest('.dl');if(!b)return;var k=jour(),en=S.log[k]||(S.log[k]={s:[],m:'',f:''}),v=+b.dataset.d;
+    if(en.d===v)delete en.d;else en.d=v;save();douleur()});
+  var DV=dayView;dayView=function(){DV();douleur()};$('dd').addEventListener('change',douleur);
+  var HL=hasLog;hasLog=function(k){return HL(k)||!!(S.log[k]&&S.log[k].d!==undefined)};
+  var PDF0=mkPdf;mkPdf=function(L){
+    var j=Object.keys(S.log).filter(function(k){return S.log[k].d!==undefined}).sort();
+    var T=['','Douleur (0 à 10) :'];
+    if(!j.length)T.push('  (non renseignée)');
+    else{T.push('  Moyenne : '+(j.reduce(function(a,k){return a+S.log[k].d},0)/j.length).toFixed(1).replace('.',',')+' sur '+j.length+' jour(s) notés');
+      j.slice(-12).forEach(function(k){T.push('  - '+fmt(parse(k))+' : '+S.log[k].d+'/10')})}
+    var fin=L.splice(L.length-2,2);return PDF0(L.concat(T,fin))};
   setTimeout(function(){fx('#hero .mn')},0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
