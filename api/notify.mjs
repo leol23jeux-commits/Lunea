@@ -59,6 +59,7 @@ export default async function handler(req, res) {
   if (!E.CRON_SECRET || req.headers.authorization !== 'Bearer ' + E.CRON_SECRET) return res.status(401).end();
   if (!E.SUPABASE_URL || !E.SUPABASE_SERVICE_KEY || !E.VAPID_PUBLIC || !E.VAPID_PRIVATE || !E.VAPID_SUBJECT)
     return res.status(500).json({ error: 'Variables d’environnement manquantes' });
+  if (req.query.mots) return mots(res, E);
 
   if (req.query.prot) return protections(res, E);
 
@@ -134,6 +135,43 @@ async function protections(res, E) {
         await fetch(base + 'prot_rappels?' + q, { method: 'DELETE', headers: H });
         if (p.ok) sent++;
       } else failed++;
+    } catch (e) { failed++; }
+  }
+  res.status(200).json({ sent, failed });
+}
+
+async function mots(res, E) {
+  const H = { apikey: E.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + E.SUPABASE_SERVICE_KEY };
+  const base = E.SUPABASE_URL + '/rest/v1/';
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const matin = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' })) < 14;
+  const veille = (k) => new Date(Date.parse(k) - 864e5).toISOString().slice(0, 10);
+  const MATIN = ['Coucou 🌙 Vas-y doucement aujourd’hui, je suis là.', 'Bonjour 💗 Pense à boire et à prendre quelque chose à manger.', 'Un peu de chaleur sur le ventre peut faire du bien 🫶', 'Nouvelle journée 🌸 Tu as le droit de ralentir.'];
+  const SOIR = ['Comment s’est passée ta journée ? Tu peux la noter ici 🌙', 'Bravo pour aujourd’hui ✨ Repose-toi bien.', 'Petite pensée du soir 💜 Si la douleur est forte, parles-en à quelqu’un.', 'Douce soirée 🌙 Prends un moment pour toi.'];
+  const r = await fetch(base + 'push_subs?select=user_id,sub', { headers: H });
+  if (!r.ok) return res.status(500).json({ error: 'Lecture impossible', status: r.status });
+  let sent = 0, failed = 0;
+  for (const row of await r.json()) {
+    try {
+      const d = await (await fetch(base + 'lunea_data?user_id=eq.' + row.user_id + '&select=data', { headers: H })).json();
+      const S = d[0] && d[0].data;
+      if (!S || S.mots === false) continue;
+      const jours = new Set(S.logged || []);
+      let debut = [...jours].filter((k) => k <= today).sort().pop();
+      if (!debut) continue;
+      while (jours.has(veille(debut))) debut = veille(debut);
+      const n = Math.round((Date.parse(today) - Date.parse(debut)) / 864e5) + 1;
+      if (n > (S.p || 5) || S.end === debut) continue;
+      const liste = matin ? MATIN : SOIR;
+      const p = await fetch(row.sub.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+          TTL: '10800', Urgency: 'normal', Authorization: vapidAuth(row.sub.endpoint)
+        },
+        body: encrypt(row.sub, JSON.stringify({ title: 'Lunéa', body: liste[(n - 1) % liste.length], url: '/', tag: 'lunea-mot' }))
+      });
+      if (p.ok) sent++; else failed++;
     } catch (e) { failed++; }
   }
   res.status(200).json({ sent, failed });
