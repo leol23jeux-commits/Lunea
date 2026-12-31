@@ -1598,14 +1598,36 @@ function fx(sel){
   /* douleur de 0 à 10 */
   var dz=document.createElement('div');$('cs').after(dz);
   function jour(){return $('dd').value||key(today)}
-  function douleur(){
-    var e=S.log[jour()]||{},v=e.d,h='<h3>Douleur</h3><div style="background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px;margin:8px 0 18px"><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">';
-    for(var i=0;i<=10;i++)h+='<button class="dl" data-d="'+i+'" aria-pressed="'+(v===i)+'" style="padding:11px 0;border-radius:14px;cursor:pointer;font:700 1rem var(--bd);color:#fff;border:2px solid '+(v===i?'#fff':'transparent')+';background:hsl('+(150-i*15)+' 55% '+(v===i?'45%':'26%')+')">'+i+'</button>';
-    h+='</div><p class="note" style="margin:10px 0 0">0 = aucune, 10 = la pire imaginable.'+(v>=7?' <b>Une douleur aussi forte n’est pas à supporter en silence : parles-en à un médecin ou à un adulte de confiance. Si elle est soudaine ou inhabituelle, appelle le 15 ou le 112.</b>':'')+'</p></div>';
-    dz.innerHTML=h;
+  var MOTS=['Aucune douleur','À peine','Légère','Légère','Gênante','Modérée','Pénible','Forte','Très forte','Intense','Insupportable'];
+  function visageD(v){
+    var l=maLune(),n=v===undefined?0:v;
+    var yeux=n<4?'<path d="M132 154v8M188 154v8" stroke-width="12"/>':n<7?'<path d="M122 158h20M178 158h20"/>':'<path d="M122 150l18 9-18 9M198 150l-18 9 18 9"/>';
+    var bouche=n<2?'M142 190q18 18 36 0':n<4?'M148 194q12 8 24 0':n<7?'M146 196h28':n<9?'M144 202q16-16 32 0':'M142 204q9-18 18-6q9-12 18 6';
+    return '<svg viewBox="50 50 220 220" width="110" aria-hidden="true"><circle cx="160" cy="160" r="92" fill="'+l.c+'"/><g fill="none" stroke="'+l.trait+'" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">'+yeux+'<path d="'+bouche+'"/></g><g fill="'+l.joues+'" opacity=".6"><ellipse cx="112" cy="184" rx="13" ry="8"/><ellipse cx="208" cy="184" rx="13" ry="8"/></g></svg>';
   }
-  dz.addEventListener('click',function(e){var b=e.target.closest('.dl');if(!b)return;var k=jour(),en=S.log[k]||(S.log[k]={s:[],m:'',f:''}),v=+b.dataset.d;
-    if(en.d===v)delete en.d;else en.d=v;save();douleur()});
+  function peindre(v){
+    var c=v===undefined?'#8D7BC0':'hsl('+(150-v*15)+' 75% 60%)';
+    dz.querySelector('#dface').innerHTML=visageD(v);
+    dz.querySelector('#dface').style.filter='drop-shadow(0 0 18px '+c+')';
+    var n=dz.querySelector('#dnum');n.textContent=v===undefined?'–':v;n.style.color=c;
+    dz.querySelector('#dmot').textContent=v===undefined?'Glisse pour noter':MOTS[v];
+    dz.querySelector('#dalerte').hidden=!(v>=7);
+  }
+  function douleur(){
+    var v=(S.log[jour()]||{}).d;
+    dz.innerHTML='<h3>Douleur</h3><div style="text-align:center;border-radius:28px;padding:20px 18px;margin:8px 0 18px;border:1px solid #ffffff1a;background:linear-gradient(160deg,#2A1560,#150A2E)">'+
+      '<div id="dface" style="display:inline-block;transition:filter .3s"></div><div id="dnum" style="font:800 3.4rem/1 var(--hd);margin-top:8px"></div><div id="dmot" style="color:#CDB4FF;margin-bottom:12px"></div>'+
+      '<input type="range" id="drange" min="0" max="10" step="1" value="'+(v===undefined?0:v)+'" aria-label="Douleur de 0 à 10" style="-webkit-appearance:none;appearance:none;width:100%;height:16px;border-radius:99px;background:linear-gradient(90deg,hsl(150 70% 55%),hsl(90 70% 55%),hsl(45 90% 58%),hsl(0 80% 60%));accent-color:#fff">'+
+      '<div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-top:6px"><span>0 · aucune</span><span>10 · la pire</span></div>'+
+      '<button class="ghost" id="dzero" style="margin-top:12px">'+(v===undefined?'Aucune douleur aujourd’hui':'Effacer')+'</button>'+
+      '<p class="note" id="dalerte" style="margin:12px 0 0"><b>Ne reste pas seule avec une douleur aussi forte : parles-en à un médecin ou à un adulte de confiance. Si elle est soudaine ou inhabituelle, appelle le 15 ou le 112.</b></p></div>';
+    peindre(v);
+  }
+  var st3=document.createElement('style');st3.textContent='#drange::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#F4ECD8;box-shadow:0 0 0 5px #ffffff33,0 4px 12px #0008}#drange::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:#F4ECD8}';document.head.appendChild(st3);
+  function noter(v){var k=jour(),en=S.log[k]||(S.log[k]={s:[],m:'',f:''});if(v===undefined)delete en.d;else en.d=v;save()}
+  dz.addEventListener('input',function(e){if(e.target.id==='drange')peindre(+e.target.value)});
+  dz.addEventListener('change',function(e){if(e.target.id==='drange'){noter(+e.target.value);douleur()}});
+  dz.addEventListener('click',function(e){if(!e.target.closest('#dzero'))return;noter((S.log[jour()]||{}).d===undefined?0:undefined);douleur()});
   var DV=dayView;dayView=function(){DV();douleur()};$('dd').addEventListener('change',douleur);
   var HL=hasLog;hasLog=function(k){return HL(k)||!!(S.log[k]&&S.log[k].d!==undefined)};
   var PDF0=mkPdf;mkPdf=function(L){
@@ -1618,6 +1640,7 @@ function fx(sel){
   setTimeout(function(){fx('#hero .mn')},0);
   $('hero').after($('today'),$('gocal'));
 })();
+
 
 
 
